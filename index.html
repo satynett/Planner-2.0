@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Notion-Lite Sync Planner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+*{box-sizing:border-box}
+
+/* ===== BASE ===== */
+body{
+  margin:0;
+  font-family:Inter,sans-serif;
+  background:#0d0d0d;
+  color:#e8e8e8;
+}
+.app{display:flex;height:100vh}
+
+/* ===== SIDEBAR ===== */
+.sidebar{
+  width:240px;
+  background:#0b0b0b;
+  padding:16px;
+  border-right:1px solid #1e1e1e;
+}
+.nav-item{
+  padding:10px 12px;
+  border-radius:6px;
+  cursor:pointer;
+  margin-bottom:6px;
+  color:#ccc;
+  font-size: 14px;
+}
+.nav-item.active,
+.nav-item:hover{
+  background:#1f1f1f;
+  color:#fff;
+}
+
+/* ===== MAIN ===== */
+.main{
+  flex:1;
+  padding:24px;
+  overflow:auto;
+}
+.hidden{display:none !important}
+
+/* ===== WEEK VIEW ===== */
+.week-box{
+  background:#151515;
+  border-radius:12px;
+  margin-bottom:16px;
+  border:1px solid #1f1f1f;
+}
+.week-header{
+  padding:14px 16px;
+  font-weight:600;
+  cursor:pointer;
+}
+.week-header:hover{background:#1f1f1f}
+.week-content{display:none;padding:16px}
+.week-box.active .week-content{display:block}
+
+/* ===== DAYS ===== */
+.week{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:14px;
+}
+.day{
+  background:#121212;
+  padding:12px;
+  border-radius:10px;
+}
+.day h4{margin:0 0 4px;font-size:14px}
+.date{font-size:11px;color:#888;margin-bottom:6px}
+
+/* ===== TASK ===== */
+.task{
+  display:flex;
+  align-items:flex-start;
+  padding:4px;
+  border-radius:6px;
+}
+.task:hover{background:#1f1f1f}
+
+.checkbox{
+  width:18px;
+  height:18px;
+  border:2px solid #666;
+  border-radius:4px;
+  margin:4px 8px 0 0;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.checkbox.checked{ border-color:#e8e8e8; }
+.checkbox.checked::after{ content:"✓"; color:#e8e8e8; font-weight:700; }
+
+.task-text{ flex:1; outline:none; }
+.task-text.completed{ text-decoration:line-through; color:#777; }
+
+.add-btn-style{
+  font-size:12px;
+  color:#888;
+  cursor:pointer;
+  margin-top:6px;
+  padding:4px 10px;
+  border-radius:6px;
+  border: 1px solid #333;
+  display: inline-block;
+}
+.add-btn-style:hover{ color:#fff; background:#1f1f1f; }
+
+/* ===== HABITS ===== */
+.habit-card {
+  background: #111;
+  border: 1px solid #1f1f1f;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.habit-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.habit-title h3 { margin: 0; font-size: 14px; font-weight: 500; }
+.habit-stats { font-size: 11px; color: #666; margin-top: 2px; }
+.habit-grid-21 { display: grid; grid-template-columns: repeat(21, 1fr); gap: 4px; }
+.day-square { aspect-ratio: 1; background: #1a1a1a; border: 1px solid #222; border-radius: 3px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 8px; color: transparent; }
+.day-square.done { background: #7ddc8a; border-color: #7ddc8a; color: #000; }
+
+/* ===== ATTENDANCE SECTION ===== */
+.att-card {
+  background: #151515;
+  border: 1px solid #1f1f1f;
+  border-radius: 12px;
+  padding: 18px;
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.att-info h3 { margin: 0; font-size: 16px; color: #fff; text-transform: capitalize; }
+.att-stats { font-size: 12px; color: #888; margin-top: 4px; }
+.att-status-msg { font-size: 11px; margin-top: 8px; font-weight: 500; }
+.att-actions { display: flex; gap: 12px; align-items: center; }
+.btn-att {
+  padding: 8px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  border: none;
+}
+.btn-p { background: #7ddc8a; color: #000; }
+.btn-a { background: #ff5f5f; color: #fff; }
+.att-pct { font-size: 22px; font-weight: 700; min-width: 70px; text-align: right; }
+.low-att { color: #ff5f5f; }
+.good-att { color: #7ddc8a; }
+
+/* ===== CALENDAR ===== */
+.month{margin-bottom:24px}
+.week-link{ margin-left:10px; font-size:13px; color:#aaa; cursor:pointer; display: block; margin-top: 4px;}
+.week-link:hover{color:#fff}
+
+#sync-indicator {
+    position: fixed;
+    bottom: 10px;
+    right: 10px;
+    font-size: 10px;
+    color: #444;
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+  <div class="sidebar">
+    <div class="nav-item active" data-view="tasks">📋 Daily Tasks</div>
+    <div class="nav-item" data-view="habits">🔥 Habits</div>
+    <div class="nav-item" data-view="attendance">🎓 Attendance</div>
+    <div class="nav-item" data-view="calendar">📅 Calendar</div>
+  </div>
+
+  <div class="main">
+    <div id="tasksView"></div>
+    <div id="habitsView" class="hidden"></div>
+    <div id="attendanceView" class="hidden"></div>
+    <div id="calendarView" class="hidden"></div>
+  </div>
+  <div id="sync-indicator">Ready</div>
+</div>
+
+<script>
+/* CONFIGURATION */
+const SYNC_URL = "https://script.google.com/macros/s/AKfycbxfagZz6X_WKtKBXIZlajUXSCA90CSmLmceKvvOvS9VJd1sdpGGUTxxAbICw-Wr-M2U_A/exec";
+const STORAGE="notion_lite_v2";
+
+let store = {
+  tasks: {},
+  habits: {},
+  attendance: {},
+  monthGoals: {}
+};
+
+/* ===== SYNC LOGIC ===== */
+async function syncToCloud() {
+  const indicator = document.getElementById("sync-indicator");
+  if (indicator) indicator.innerText = "Syncing...";
+  try {
+    await fetch(SYNC_URL, {
+      method: "POST",
+      mode: "no-cors", 
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify(store)
+    });
+    if (indicator) indicator.innerText = "Cloud Saved: " + new Date().toLocaleTimeString();
+  } catch (e) {
+    if (indicator) indicator.innerText = "Sync Error";
+    console.error(e);
+  }
+}
+
+async function loadFromCloud() {
+  const indicator = document.getElementById("sync-indicator");
+  if (indicator) indicator.innerText = "Fetching Cloud Data...";
+  try {
+    const res = await fetch(SYNC_URL);
+    const cloudData = await res.json();
+    if (cloudData && Object.keys(cloudData).length > 0) {
+      store = cloudData;
+      localStorage.setItem(STORAGE, JSON.stringify(store));
+      renderCurrentView();
+      if (indicator) indicator.innerText = "Synced";
+    }
+  } catch (e) {
+    if (indicator) indicator.innerText = "Offline Mode";
+    console.log("Using Local Storage");
+  }
+}
+
+function save() {
+  localStorage.setItem(STORAGE, JSON.stringify(store));
+  syncToCloud(); // Corrected: This now triggers the cloud update
+}
+
+/* INITIAL LOAD */
+window.onload = async () => {
+  const local = localStorage.getItem(STORAGE);
+  if (local) store = JSON.parse(local);
+  
+  renderTasks();
+  if(SYNC_URL) await loadFromCloud();
+};
+
+/* RENDER HELPERS */
+function renderCurrentView() {
+    const activeItem = document.querySelector(".nav-item.active");
+    if (!activeItem) return;
+    const v = activeItem.dataset.view;
+    if(v === "tasks") renderTasks();
+    if(v === "habits") renderHabits();
+    if(v === "attendance") renderAttendance();
+    if(v === "calendar") renderCalendar();
+}
+
+/* DATE HELPERS */
+const fmt = d => d.toISOString().split("T")[0];
+const startOfWeek = d => {
+  const n = new Date(d);
+  n.setDate(n.getDate() - n.getDay());
+  n.setHours(0,0,0,0);
+  return n;
+};
+const getWeek = s => Array.from({length:7},(_,i)=>{
+  const d = new Date(s); d.setDate(s.getDate()+i); return d;
+});
+let currentWeek = startOfWeek(new Date());
+
+/* TASK VIEW (RESTORING CHOICE LOGIC) */
+function renderTasks(){
+  const root = document.getElementById("tasksView");
+  if(!root) return;
+  root.innerHTML = "<h2 style='font-size:20px; margin-bottom:20px'>Daily Tasks</h2>";
+  for(let i=-1; i<=4; i++){
+    const ws = new Date(currentWeek); ws.setDate(ws.getDate() + i*7);
+    const box = document.createElement("div");
+    box.className = "week-box" + (i===0 ? " active" : "");
+    const head = document.createElement("div");
+    head.className = "week-header";
+    head.textContent = "Week of " + ws.toDateString();
+    head.onclick = () => {
+      document.querySelectorAll(".week-box").forEach(b => b.classList.remove("active"));
+      box.classList.add("active");
+      currentWeek = ws;
+    };
+    const content = document.createElement("div");
+    content.className = "week-content";
+    const grid = document.createElement("div");
+    grid.className = "week";
+    const daysArr = getWeek(ws);
+    
+    daysArr.forEach((day, di) => {
+      const key = fmt(day);
+      store.tasks[key] = store.tasks[key] || [];
+      const d = document.createElement("div");
+      d.className = "day";
+      d.innerHTML = `<h4>${day.toLocaleDateString("en",{weekday:"long"})}</h4><div class="date">${day.toDateString()}</div>`;
+      
+      store.tasks[key].forEach((t, ti) => {
+        const row = document.createElement("div");
+        row.className = "task";
+        const cb = document.createElement("div");
+        cb.className = "checkbox" + (t.done ? " checked" : "");
+        cb.onclick = () => { t.done = !t.done; save(); renderTasks(); };
+        const txt = document.createElement("div");
+        txt.className = "task-text" + (t.done ? " completed" : "");
+        txt.contentEditable = true;
+        txt.innerText = t.text;
+        txt.onblur = () => { t.text = txt.innerText.trim(); if(!t.text) store.tasks[key].splice(ti,1); save(); renderTasks(); };
+        row.append(cb, txt);
+        d.appendChild(row);
+      });
+
+      const add = document.createElement("div");
+      add.className = "add-btn-style";
+      add.textContent = "+ Add task";
+      add.onclick = () => {
+        const tName = prompt("Task name:");
+        if(!tName) return;
+        const repeat = confirm("OK = repeat for every day of this week\nCancel = only for this specific day");
+        const days = getWeek(ws);
+        for(let k=di; k<days.length; k++){
+          if(!repeat && k!==di) break;
+          const kk = fmt(days[k]);
+          store.tasks[kk] = store.tasks[kk] || [];
+          store.tasks[kk].push({text:tName, done:false});
+        }
+        save(); renderTasks();
+      };
+      d.appendChild(add);
+      grid.appendChild(d);
+    });
+    content.appendChild(grid);
+    box.append(head, content);
+    root.appendChild(box);
+  }
+}
+
+/* HABIT VIEW */
+function renderHabits(){
+  const h = document.getElementById("habitsView");
+  if(!h) return;
+  h.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <h2 style="font-size:20px; margin:0">Habits</h2>
+                <span class="add-btn-style" onclick="addHabit()">+ New</span>
+               </div>`;
+  const dayNodes = [];
+  for(let i=20; i>=0; i--) { const d = new Date(); d.setDate(d.getDate() - i); dayNodes.push(d); }
+  Object.entries(store.habits).forEach(([name, data])=>{
+    let count21 = 0;
+    dayNodes.forEach(d => { if(data.history && data.history[fmt(d)]) count21++; });
+    const pct = Math.round((count21 / 21) * 100);
+    const card = document.createElement("div");
+    card.className = "habit-card";
+    card.innerHTML = `<div class="habit-header">
+        <div class="habit-title"><h3>${name}</h3><div class="habit-stats">Score: <b>${count21}/21</b></div></div>
+        <div style="display:flex; align-items:center; gap:10px">
+          <span style="color:#7ddc8a; font-size:12px">${pct}%</span>
+          <span style="cursor:pointer; color:#444" onclick="deleteHabit('${name}')">✕</span>
+        </div>
+      </div><div class="habit-grid-21"></div>`;
+    const grid = card.querySelector(".habit-grid-21");
+    dayNodes.forEach(d => {
+      const dStr = fmt(d);
+      if(!data.history) data.history = {};
+      const isDone = !!data.history[dStr];
+      const sq = document.createElement("div");
+      sq.className = `day-square ${isDone ? 'done' : ''}`;
+      sq.innerText = d.getDate();
+      sq.onclick = () => { data.history[dStr] = !isDone; save(); renderHabits(); };
+      grid.appendChild(sq);
+    });
+    h.appendChild(card);
+  });
+}
+function addHabit() {
+  const n = prompt("Habit Name:");
+  if(n && !store.habits[n]) { store.habits[n] = {history:{}, streak:0}; save(); renderHabits(); }
+}
+function deleteHabit(n) { if(confirm("Delete habit?")) { delete store.habits[n]; save(); renderHabits(); } }
+
+/* ATTENDANCE VIEW */
+function renderAttendance() {
+  const a = document.getElementById("attendanceView");
+  if(!a) return;
+  a.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+                <h2 style="font-size:20px; margin:0">Attendance Tracker</h2>
+                <span class="add-btn-style" style="border-color:#7ddc8a; color:#7ddc8a" onclick="addSubject()">+ Add Subject</span>
+               </div>`;
+  const subjects = Object.entries(store.attendance);
+  if (subjects.length === 0) {
+    a.innerHTML += `<div style="color:#444; text-align:center; padding:50px; border:1px dashed #222; border-radius:12px; margin-top:20px;">No subjects found.</div>`;
+    return;
+  }
+  subjects.forEach(([name, data]) => {
+    const p = data.present;
+    const t = data.total;
+    const pct = t === 0 ? 100 : Math.round((p / t) * 100);
+    const colorClass = pct < 75 ? 'low-att' : 'good-att';
+    
+    let statusText = "";
+    if (t === 0) {
+        statusText = "Add attendance to see status.";
+    } else if (pct >= 75) {
+        const skip = Math.floor((p - 0.75 * t) / 0.75);
+        statusText = skip > 0 ? `You can bunk ${skip} class(es).` : "Don't bunk the next class.";
+    } else {
+        const attend = Math.ceil((0.75 * t - p) / 0.25);
+        statusText = `Attend next ${attend} class(es) to reach 75%.`;
+    }
+    const card = document.createElement("div");
+    card.className = "att-card";
+    card.innerHTML = `
+      <div class="att-info">
+        <h3>${name}</h3>
+        <div class="att-stats">Classes: <b>${p}</b> / <b>${t}</b></div>
+        <div class="att-status-msg ${colorClass}">${statusText}</div>
+        <div style="font-size:10px; color:#444; cursor:pointer; margin-top:12px" onclick="deleteSubject('${name}')">✕ Remove Subject</div>
+      </div>
+      <div class="att-actions">
+        <button class="btn-att btn-p" onclick="markAttendance('${name}', true)">Present</button>
+        <button class="btn-att btn-a" onclick="markAttendance('${name}', false)">Absent</button>
+        <div class="att-pct ${colorClass}">${pct}%</div>
+      </div>`;
+    a.appendChild(card);
+  });
+}
+
+function addSubject() {
+  const n = prompt("Enter Subject Name:");
+  if(!n) return;
+  const clean = n.trim();
+  if(store.attendance[clean]) { alert("Already exists!"); return; }
+  store.attendance[clean] = { present: 0, total: 0 };
+  save(); renderAttendance();
+}
+
+function markAttendance(name, attended) {
+  store.attendance[name].total += 1;
+  if(attended) store.attendance[name].present += 1;
+  save(); renderAttendance();
+}
+
+function deleteSubject(name) {
+  if(confirm(`Delete ${name}?`)) { delete store.attendance[name]; save(); renderAttendance(); }
+}
+
+/* CALENDAR */
+function renderCalendar(){
+  const c = document.getElementById("calendarView");
+  if(!c) return;
+  c.innerHTML = "<h2 style='font-size:20px; margin-bottom:20px'>Calendar</h2>";
+  const y = new Date().getFullYear();
+  for(let m=0; m<12; m++){
+    const monthKey = y+"-"+m; store.monthGoals[monthKey] = store.monthGoals[monthKey] || [];
+    const mo = document.createElement("div");
+    mo.className = "month";
+    mo.innerHTML = `<h3 style="font-size:16px; border-bottom:1px solid #1f1f1f; padding-bottom:8px">${new Date(y,m).toLocaleString("en",{month:"long"})}</h3>`;
+    store.monthGoals[monthKey].forEach((g,i)=>{
+      const mg = document.createElement("div"); mg.className="month-goal";
+      const cb = document.createElement("div"); cb.className="checkbox"+(g.done?" checked":"");
+      cb.onclick=()=>{g.done=!g.done;save();renderCalendar();};
+      const sp = document.createElement("span"); sp.contentEditable=true; sp.innerText=g.text;
+      sp.onblur=()=>{g.text=sp.innerText.trim(); if(!g.text) store.monthGoals[monthKey].splice(i,1); save(); renderCalendar();};
+      mg.append(cb,sp); mo.appendChild(mg);
+    });
+    const add = document.createElement("div"); add.className="add-btn-style"; add.textContent="+ Add goal";
+    add.onclick=()=>{store.monthGoals[monthKey].push({text:"New goal",done:false}); save(); renderCalendar();};
+    mo.appendChild(add);
+    for(let w=0; w<5; w++){
+      const ws = new Date(y,m,1+w*7); const l = document.createElement("div");
+      l.className="week-link"; l.textContent="Week of "+ws.toDateString();
+      l.onclick=()=>{currentWeek=startOfWeek(ws); switchView("tasks");};
+      mo.appendChild(l);
+    }
+    c.appendChild(mo);
+  }
+}
+
+/* NAVIGATION */
+function switchView(v){
+  const views = ["tasks", "habits", "attendance", "calendar"];
+  views.forEach(x => {
+    const el = document.getElementById(x + "View");
+    if(el) el.classList.toggle("hidden", x !== v);
+    const nav = document.querySelector(`[data-view="${x}"]`);
+    if(nav) nav.classList.toggle("active", x === v);
+  });
+  renderCurrentView();
+}
+
+document.querySelectorAll(".nav-item").forEach(n => {
+  n.onclick = () => switchView(n.dataset.view);
+});
+</script>
+</body>
+</html>
